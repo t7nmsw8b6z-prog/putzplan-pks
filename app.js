@@ -107,51 +107,56 @@
     return s + "</div>";
   }
 
+  function tileHtml(r, nowId) {
+    if (r.skip) return '<div class="tile skip"><span class="n">' + esc(r.name) + '</span><span class="c">Nicht reinigen</span></div>';
+    var c = count(r), p = openPrio(r), now = r.id === nowId;
+    var cls = "tile" + (c.all ? " done" : c.done ? " started" : "") + (now ? " now" : "");
+    var top = now ? '<span class="nowtag">' + SIGN + 'Jetzt dran</span>' : (!c.all && p ? badge(p) : "");
+    return '<button class="' + cls + '" data-room="' + r.id + '">' + (top ? '<span class="top">' + top + "</span>" : "") +
+      '<span class="n">' + esc(r.name) + "</span>" +
+      '<span class="c">' + (c.all ? CHECK_S + " Fertig" : c.done + " von " + c.total) + "</span>" +
+      (!c.all && c.done ? '<span class="mini"><i style="transform:scaleX(' + (c.done / c.total) + ')"></i></span>' : "") + "</button>";
+  }
+
   function renderHome() {
     var rooms = allRooms().filter(function (r) { return !r.skip; });
     var fin = rooms.filter(function (r) { return count(r).all; }).length;
     var st = count(findRoom("start")), en = count(findRoom("ende"));
     var nowId = nextUp();
     var html = '<div class="wrap">';
-    html += '<div class="head"><h1>Putzplan PKS</h1><div class="date">' + niceDate(new Date()) + "</div></div>";
+    html += '<header class="head"><h1>Putzplan</h1><p class="date">' + niceDate(new Date()) + "</p></header>";
     html += viewerBox();
-    html += '<div class="progress"><div class="bar"><i style="transform:scaleX(' + (fin / rooms.length) + ')"></i></div>';
-    html += '<div class="txt">' + fin + " von " + rooms.length + " Räumen fertig" + (fin === rooms.length && en.all ? " 🎉" : "") + "</div></div>";
+    html += '<div class="progress"><p class="txt"><b>' + fin + "</b> von " + rooms.length + " Räumen sauber</p>" +
+      '<div class="bar"><i style="transform:scaleX(' + (fin / rooms.length) + ')"></i></div></div>';
 
-    html += '<div class="hint">⚠️ ' + esc(PLAN.start.hint) + "</div>";
+    html += '<p class="hint">' + esc(PLAN.start.hint) + "</p>";
     html += '<div class="banners">';
-    html += bannerBtn("start", PLAN.start.title, st, nowId, "Zuerst: " + PLAN.start.tasks.map(function (t) { return t.text.replace(/^[^:]*: /, ""); }).join(", "));
-    html += bannerBtn("ende", PLAN.ende.title, en, nowId, "Zum Schluss: Müll, Papier, Fenster zu, Licht aus");
+    html += bannerBtn("start", PLAN.start.title, st, nowId);
+    html += bannerBtn("ende", PLAN.ende.title, en, nowId);
     html += "</div>";
 
-    PLAN.floors.forEach(function (f) {
-      html += '<h2 class="floor">' + esc(f.name) + '</h2><div class="grid">';
-      f.rooms.forEach(function (r) {
-        if (r.skip) {
-          html += '<div class="tile skip"><div class="n">' + esc(r.name) + '</div><div class="c">Nicht reinigen</div></div>';
-          return;
-        }
-        var c = count(r), p = openPrio(r);
-        var cls = (c.all ? "done" : c.done ? "started" : "") + (r.id === nowId ? " now" : "");
-        html += '<button class="tile ' + cls + '" data-room="' + r.id + '">';
-        html += "<div>" + (r.id === nowId ? '<span class="nowtag">Jetzt dran</span> ' : "") + (c.all ? "" : badge(p)) + '<div class="n">' + esc(r.name) + "</div></div>";
-        html += '<div class="c">' + (c.all ? "✓ Fertig" : c.done + " von " + c.total) +
-          (!c.all && c.done ? '<div class="mini"><i style="transform:scaleX(' + (c.done / c.total) + ')"></i></div>' : "") + "</div></button>";
-      });
-      html += "</div>";
+    html += '<div class="house"><div class="roof" aria-hidden="true"></div>';
+    PLAN.floors.forEach(function (f, i) {
+      var stairs = f.rooms.filter(function (r) { return r.id === "treppe"; });
+      html += '<section class="storey"><h2 class="floor">' + esc(f.name) + '</h2><div class="grid">';
+      f.rooms.forEach(function (r) { if (r.id !== "treppe") html += tileHtml(r, nowId); });
+      html += "</div></section>";
+      stairs.forEach(function (r) { html += '<div class="stairs">' + tileHtml(r, nowId) + "</div>"; });
     });
+    html += "</div>";
 
-    html += '<div class="legend"><span class="item">' + badge(1) + 'zuerst</span><span class="item">' + badge(2) + 'danach</span><span class="item">' + badge(3) + "zum Schluss</span></div>";
+    html += '<p class="legend">' + badge(1) + " zuerst &nbsp; " + badge(2) + " danach &nbsp; " + badge(3) + " zum Schluss</p>";
     html += footer();
     html += "</div>";
     app.innerHTML = html;
   }
 
-  function bannerBtn(id, title, c, nowId, sub) {
-    return '<button class="banner' + (c.all ? " done" : "") + (id === nowId ? " now" : "") + '" data-room="' + id + '">' +
-      (id === nowId ? '<span class="nowtag">Jetzt dran</span>' : "") + '<div class="t"><span>' + esc(title) + "</span>" +
-      "<small>" + (c.all ? "✓ fertig" : c.done + " von " + c.total) + "</small>" +
-      '</div><div class="s">' + esc(sub) + "</div></button>";
+  function bannerBtn(id, title, c, nowId) {
+    var now = id === nowId;
+    return '<button class="banner ' + id + (c.all ? " done" : "") + (now ? " now" : "") + '" data-room="' + id + '">' +
+      (now ? '<span class="nowtag">' + SIGN + "Jetzt dran</span>" : "") +
+      '<span class="n">' + esc(title) + "</span>" +
+      '<span class="c">' + (c.all ? CHECK_S + " Fertig" : c.done + " von " + c.total) + "</span></button>";
   }
   // Was ist als Nächstes dran? Start, dann Räume mit offenen Prio-1-Aufgaben, dann der Rest in Reihenfolge, dann Abschluss.
   function nextUp() {
@@ -178,12 +183,12 @@
     if (!r || r.skip) { location.hash = ""; return; }
     var c = count(r);
     var html = '<div class="wrap room">';
-    html += '<button class="back" data-go="">← Übersicht</button>';
+    html += '<button class="back" data-go="">‹ Alle Räume</button>';
     html += viewerBox();
-    html += "<h1>" + esc(r.name) + "</h1>";
-    html += '<p class="sub">' + (c.all ? "Alles erledigt" : c.done + " von " + c.total + " erledigt") + "</p>";
-    if (r.hint) html += '<div class="hint">⚠️ ' + esc(r.hint) + "</div>";
-    if (r.note) html += '<div class="note">' + esc(r.note) + "</div>";
+    html += '<header class="roomhead' + (c.all ? " done" : "") + '"><h1>' + esc(r.name) + "</h1>";
+    html += '<p class="sub">' + (c.all ? "Alles erledigt" : c.done + " von " + c.total + " erledigt") + "</p></header>";
+    if (r.hint) html += '<p class="hint">' + esc(r.hint) + "</p>";
+    if (r.note) html += '<p class="note">' + esc(r.note) + "</p>";
     html += '<ul class="tasks">';
     r.tasks.forEach(function (t) {
       var on = isDone(t.id);
@@ -191,15 +196,14 @@
       html += '<span class="box">' + CHECK + '</span><span class="tx">' + badge(t.prio) + esc(t.text) + "</span></button></li>";
     });
     html += "</ul>";
-    if (c.all) {
-      html += '<div class="finished">✓ ' + esc(r.name) + " ist fertig!</div>";
-      html += '<button class="big" data-go="">Zurück zur Übersicht</button>';
-    } else {
-      html += '<button class="big light" data-go="">← Zurück zur Übersicht</button>';
-    }
+    if (c.all) html += '<p class="finished">' + esc(r.name) + " ist sauber.</p>";
+    html += '<button class="big' + (c.all ? "" : " light") + '" data-go="">Zurück zu allen Räumen</button>';
     html += "</div>";
     app.innerHTML = html;
   }
+
+  var SIGN = '<svg class="sign" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1L2 23h4l4-12 4 12h4z" fill="#1F3A5F"/></svg>';
+  var CHECK_S = '<svg class="cs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var confirmReset = false;

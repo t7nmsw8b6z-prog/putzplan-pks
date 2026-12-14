@@ -1,7 +1,8 @@
 // Offline-Speicher. Bei Änderungen an der App die Versionsnummer erhöhen.
-var CACHE = "putzplan-v2";
+var CACHE = "putzplan-v3";
 var FILES = ["./", "index.html", "style.css", "plan.js", "app.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
+  "fonts/atkinson-400.woff2", "fonts/atkinson-700.woff2", "fonts/barlowsc-600.woff2", "fonts/barlowsc-700.woff2"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
