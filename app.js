@@ -111,17 +111,17 @@
     var rooms = allRooms().filter(function (r) { return !r.skip; });
     var fin = rooms.filter(function (r) { return count(r).all; }).length;
     var st = count(findRoom("start")), en = count(findRoom("ende"));
-    var pct = Math.round((fin / rooms.length) * 100);
+    var nowId = nextUp();
     var html = '<div class="wrap">';
     html += '<div class="head"><h1>Putzplan PKS</h1><div class="date">' + niceDate(new Date()) + "</div></div>";
     html += viewerBox();
-    html += '<div class="progress"><div class="bar"><i style="width:' + pct + '%"></i></div>';
+    html += '<div class="progress"><div class="bar"><i style="transform:scaleX(' + (fin / rooms.length) + ')"></i></div>';
     html += '<div class="txt">' + fin + " von " + rooms.length + " Räumen fertig" + (fin === rooms.length && en.all ? " 🎉" : "") + "</div></div>";
 
     html += '<div class="hint">⚠️ ' + esc(PLAN.start.hint) + "</div>";
     html += '<div class="banners">';
-    html += bannerBtn("start", "▶ " + PLAN.start.title, st, "Zuerst: " + PLAN.start.tasks.map(function (t) { return t.text.replace(/^[^:]*: /, ""); }).join(", "));
-    html += bannerBtn("ende", "■ " + PLAN.ende.title, en, "Zum Schluss: Müll, Papier, Fenster zu, Licht aus");
+    html += bannerBtn("start", PLAN.start.title, st, nowId, "Zuerst: " + PLAN.start.tasks.map(function (t) { return t.text.replace(/^[^:]*: /, ""); }).join(", "));
+    html += bannerBtn("ende", PLAN.ende.title, en, nowId, "Zum Schluss: Müll, Papier, Fenster zu, Licht aus");
     html += "</div>";
 
     PLAN.floors.forEach(function (f) {
@@ -132,25 +132,37 @@
           return;
         }
         var c = count(r), p = openPrio(r);
-        var cls = c.all ? "done" : c.done ? "started" : "";
+        var cls = (c.all ? "done" : c.done ? "started" : "") + (r.id === nowId ? " now" : "");
         html += '<button class="tile ' + cls + '" data-room="' + r.id + '">';
-        html += c.all ? '<span class="check">✓</span>' : "";
-        html += "<div>" + (c.all ? "" : badge(p)) + '<div class="n">' + esc(r.name) + "</div></div>";
-        html += '<div class="c">' + (c.all ? "Fertig" : c.done + " von " + c.total) + "</div></button>";
+        html += "<div>" + (r.id === nowId ? '<span class="nowtag">Jetzt dran</span> ' : "") + (c.all ? "" : badge(p)) + '<div class="n">' + esc(r.name) + "</div></div>";
+        html += '<div class="c">' + (c.all ? "✓ Fertig" : c.done + " von " + c.total) +
+          (!c.all && c.done ? '<div class="mini"><i style="transform:scaleX(' + (c.done / c.total) + ')"></i></div>' : "") + "</div></button>";
       });
       html += "</div>";
     });
 
-    html += '<div class="legend">' + badge(1) + "zuerst " + badge(2) + "danach " + badge(3) + "zum Schluss</div>";
+    html += '<div class="legend"><span class="item">' + badge(1) + 'zuerst</span><span class="item">' + badge(2) + 'danach</span><span class="item">' + badge(3) + "zum Schluss</span></div>";
     html += footer();
     html += "</div>";
     app.innerHTML = html;
   }
 
-  function bannerBtn(id, title, c, sub) {
-    return '<button class="banner' + (c.all ? " done" : "") + '" data-room="' + id + '"><div class="t">' + esc(title) +
-      (c.all ? " ✓" : ' <span style="font-weight:600;font-size:1rem">(' + c.done + "/" + c.total + ")</span>") +
+  function bannerBtn(id, title, c, nowId, sub) {
+    return '<button class="banner' + (c.all ? " done" : "") + (id === nowId ? " now" : "") + '" data-room="' + id + '">' +
+      (id === nowId ? '<span class="nowtag">Jetzt dran</span>' : "") + '<div class="t"><span>' + esc(title) + "</span>" +
+      "<small>" + (c.all ? "✓ fertig" : c.done + " von " + c.total) + "</small>" +
       '</div><div class="s">' + esc(sub) + "</div></button>";
+  }
+  // Was ist als Nächstes dran? Start, dann Räume mit offenen Prio-1-Aufgaben, dann der Rest in Reihenfolge, dann Abschluss.
+  function nextUp() {
+    if (VIEWER) return null;
+    if (!count(findRoom("start")).all) return "start";
+    var rooms = allRooms().filter(function (r) { return !r.skip; });
+    var r1 = rooms.filter(function (r) { return openPrio(r) === 1; })[0];
+    if (r1) return r1.id;
+    var r2 = rooms.filter(function (r) { return !count(r).all; })[0];
+    if (r2) return r2.id;
+    return count(findRoom("ende")).all ? null : "ende";
   }
 
   function footer() {
@@ -169,13 +181,14 @@
     html += '<button class="back" data-go="">← Übersicht</button>';
     html += viewerBox();
     html += "<h1>" + esc(r.name) + "</h1>";
+    html += '<p class="sub">' + (c.all ? "Alles erledigt" : c.done + " von " + c.total + " erledigt") + "</p>";
     if (r.hint) html += '<div class="hint">⚠️ ' + esc(r.hint) + "</div>";
     if (r.note) html += '<div class="note">' + esc(r.note) + "</div>";
     html += '<ul class="tasks">';
     r.tasks.forEach(function (t) {
       var on = isDone(t.id);
       html += '<li><button class="task' + (on ? " on" : "") + '" data-task="' + t.id + '"' + (VIEWER ? " disabled" : "") + ">";
-      html += '<span class="box">' + (on ? "✓" : "") + '</span><span class="tx">' + badge(t.prio) + esc(t.text) + "</span></button></li>";
+      html += '<span class="box">' + CHECK + '</span><span class="tx">' + badge(t.prio) + esc(t.text) + "</span></button></li>";
     });
     html += "</ul>";
     if (c.all) {
@@ -188,6 +201,7 @@
     app.innerHTML = html;
   }
 
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var confirmReset = false;
   function renderSettings() {
     var html = '<div class="wrap settings">';
@@ -217,6 +231,7 @@
   }
 
   // ---------- Klicks ----------
+  var rerender = null;
   app.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
@@ -224,8 +239,9 @@
     if (b.dataset.go !== undefined) { confirmReset = false; location.hash = "#/" + b.dataset.go; return; }
     if (b.dataset.task) {
       toggle(b.dataset.task);
+      b.classList.toggle("on", isDone(b.dataset.task));
       if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) {} }
-      render(); return;
+      clearTimeout(rerender); rerender = setTimeout(render, 260); return;
     }
     var a = b.dataset.act;
     if (a === "share") doShare();

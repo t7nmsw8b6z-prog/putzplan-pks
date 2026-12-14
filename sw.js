@@ -1,5 +1,5 @@
 // Offline-Speicher. Bei Änderungen an der App die Versionsnummer erhöhen.
-var CACHE = "putzplan-v1";
+var CACHE = "putzplan-v2";
 var FILES = ["./", "index.html", "style.css", "plan.js", "app.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
